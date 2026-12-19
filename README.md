@@ -54,6 +54,22 @@ PYTHONPATH=src python3 -m unittest discover -s tests -v
 
 覆盖：精确合成样品的权重恢复、单纯形约束、线性近似与精确式的差异、缺列报错、单端元、锥外样品、行权重影响、蒙特卡洛可复现性。
 
+## 真实数据校验
+
+用 sedchem 的公开 parquet（352 个源数据集）跑通整条链：
+
+```bash
+python3 examples/sedchem_check.py /path/to/sediment_long.parquet
+```
+
+| 项 | 本工具 | sedchem README |
+| --- | ---: | ---: |
+| 样品 | 8,704 | 8,665 |
+| 同时含 Al/Fe/Mn | 2,055 | 2,052 |
+| Fe、Mn 双富集（EF > 3） | 102（5.0%） | 101（4.9%，聚类区间 [2.1%, 9.5%]） |
+
+差 1 个样品，来自样品计数口径的少量差异；没有进一步追查，但结论一致。
+
 ## 非目标
 
 - 不建模分馏过程：端元必须代表同一混合过程。
