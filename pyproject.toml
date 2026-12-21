@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "sedmix"
 version = "0.1.0"
 description = "Sediment source mixing with elements and isotopes: exact mass-balance inversion on the simplex."
+keywords = ["sedimentology", "mixing", "provenance", "isotopes"]
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -14,3 +15,7 @@ dependencies = ["numpy>=1.24"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.urls]
+Repository = "https://github.com/beici-dev/sedmix"
+Documentation = "https://github.com/beici-dev/sedmix#readme"
