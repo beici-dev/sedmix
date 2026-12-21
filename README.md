@@ -1,5 +1,7 @@
 # sedmix
 
+[![CI](https://github.com/beici-dev/sedmix/actions/workflows/ci.yml/badge.svg)](https://github.com/beici-dev/sedmix/actions/workflows/ci.yml)
+
 > 沉积物来源的混合反演：元素浓度与同位素一起约束。
 
 给“沉积学 + 同位素地球化学”用的最小工具：给定若干物源端元的元素浓度和同位素组成，反演一个沉积物样品里各物源的质量分数。
