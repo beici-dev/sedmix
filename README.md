@@ -46,7 +46,7 @@ sigma = {"Li": 1.0, "d7Li": 0.2, "Cd": 0.01, "d114Cd": 0.02}
 print(uncertainty(sample, sources, sigma, n=200, seed=0))
 ```
 
-命名约定：`Li` 是元素浓度；`d7Li` 是 δ 值（千分），其母元素必须是 `Li`。
+命名约定：`Li` 是元素浓度；`d7Li` 是 δ 值（千分），默认精确式要求样品与端元都提供母元素 `Li` 的浓度（`linear=True` 时不需要）。`solve` 的 `sigma` 必须为正的有限数；`uncertainty` 的 `sigma` 可为 0（表示该分析项不扰动）。
 
 ## 测试
 

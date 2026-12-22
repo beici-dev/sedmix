@@ -57,15 +57,15 @@ def _build(sample: dict[str, float], sources: list[EndMember],
             used.append(a)
             continue
 
-        # 同位素：需要母元素浓度
-        if element not in sample or any(element not in s.composition for s in sources):
-            raise ValueError(f"{a} 需要母元素 {element} 的浓度")
-        C = [s.composition[element] for s in sources]
         d = [s.composition[a] for s in sources]
         if linear:
             A.append(list(d))
             b.append(sample[a])
         else:
+            # 精确式需要母元素浓度作为权重
+            if element not in sample or any(element not in s.composition for s in sources):
+                raise ValueError(f"{a} 需要母元素 {element} 的浓度")
+            C = [s.composition[element] for s in sources]
             A.append([c * (dj - sample[a]) for c, dj in zip(C, d)])
             b.append(0.0)
         used.append(a)
@@ -78,9 +78,13 @@ def _build(sample: dict[str, float], sources: list[EndMember],
 def _weights(A: np.ndarray, b: np.ndarray, sigma: dict[str, float] | None,
              analytes: list[str]) -> np.ndarray:
     """每行的权重：给了 sigma 用 1/sigma，否则按行范数归一。"""
+    if sigma:
+        bad = {a: s for a, s in sigma.items() if not np.isfinite(s) or s <= 0}
+        if bad:
+            raise ValueError(f"sigma 必须为正的有限数：{bad}")
     w = []
     for i, a in enumerate(analytes):
-        if sigma and a in sigma and sigma[a] > 0:
+        if sigma and a in sigma:
             w.append(1.0 / sigma[a])
         else:
             norm = float(np.linalg.norm(A[i]))
@@ -132,13 +136,15 @@ def _predict(w: np.ndarray, sources: list[EndMember], analytes: list[str],
         if kind == "element":
             out[a] = float(sum(wj * s.composition[a] for wj, s in zip(w, sources)))
         else:
-            C = np.array([s.composition[element] for s in sources])
             d = np.array([s.composition[a] for s in sources])
             if linear:
                 out[a] = float(sum(wj * dj for wj, dj in zip(w, d)))
             else:
-                out[a] = float(sum(wj * cj * dj for wj, cj, dj in zip(w, C, d))
-                               / sum(wj * cj for wj, cj in zip(w, C)))
+                C = np.array([s.composition[element] for s in sources])
+                den = sum(wj * cj for wj, cj in zip(w, C))
+                if den <= 0:
+                    raise ValueError(f"{a} 的母元素 {element} 混合浓度为零，无法计算同位素比值")
+                out[a] = float(sum(wj * cj * dj for wj, cj, dj in zip(w, C, d)) / den)
     return out
 
 
@@ -171,17 +177,23 @@ def solve(sample: dict[str, float], sources: list[EndMember],
 
 
 def uncertainty(sample: dict[str, float], sources: list[EndMember],
-                sigma: dict[str, float], n: int = 200, seed: int = 0) -> dict[str, dict[str, float]]:
+                sigma: dict[str, float], n: int = 200, seed: int = 0,
+                linear: bool = False) -> dict[str, dict[str, float]]:
     """按样品分析不确定度做蒙特卡洛，返回每个端元权重 16/50/84 分位。
 
-    v0.1 只扰动样品，不扰动端元组成。
+    v0.1 只扰动样品，不扰动端元组成。``sigma`` 为各分析项的标准差（可为 0）。
     """
+    if n < 1:
+        raise ValueError("n 必须 ≥ 1")
+    bad = {a: s for a, s in sigma.items() if not np.isfinite(s) or s < 0}
+    if bad:
+        raise ValueError(f"sigma 必须为非负的有限数：{bad}")
     rng = np.random.default_rng(seed)
     collected: dict[str, list[float]] = {s.name: [] for s in sources}
     for _ in range(n):
         perturbed = {k: v + rng.normal(0.0, sigma.get(k, 0.0)) for k, v in sample.items()}
         try:
-            fit = solve(perturbed, sources)
+            fit = solve(perturbed, sources, linear=linear)
         except ValueError:
             continue
         for name, w in fit.weights.items():

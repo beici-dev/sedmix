@@ -88,6 +88,23 @@ class SolveTest(unittest.TestCase):
         b = solve(sample, SOURCES, sigma={"Li": 1e-9})
         self.assertNotEqual(a.weights, b.weights)
 
+    def test_invalid_sigma_raises(self):
+        sample = exact_mix(SOURCES, np.array([0.5, 0.3, 0.2]))
+        for s in (0.0, -1.0, float("nan")):
+            with self.assertRaises(ValueError):
+                solve(sample, SOURCES, sigma={"Li": s})
+
+    def test_zero_concentration_isotope_raises(self):
+        sources = [EndMember("a", {"Li": 0.0, "d7Li": 1.0})]
+        with self.assertRaises(ValueError):
+            solve({"Li": 0.0, "d7Li": 1.0}, sources)
+
+    def test_linear_mode_does_not_require_parent_concentration(self):
+        sources = [EndMember("a", {"d7Li": 5.0}), EndMember("b", {"d7Li": 15.0})]
+        fit = solve({"d7Li": 8.0}, sources, linear=True)
+        self.assertAlmostEqual(fit.weights["a"], 0.7)
+        self.assertAlmostEqual(fit.weights["b"], 0.3)
+
 
 class UncertaintyTest(unittest.TestCase):
     def test_zero_sigma_is_exact(self):
@@ -102,6 +119,13 @@ class UncertaintyTest(unittest.TestCase):
         sigma = {"Li": 1.0, "d7Li": 0.2, "Cd": 0.01, "d114Cd": 0.02}
         self.assertEqual(uncertainty(sample, SOURCES, sigma, n=10, seed=7),
                          uncertainty(sample, SOURCES, sigma, n=10, seed=7))
+
+    def test_invalid_arguments(self):
+        sample = exact_mix(SOURCES, np.array([0.5, 0.3, 0.2]))
+        with self.assertRaises(ValueError):
+            uncertainty(sample, SOURCES, {}, n=0)
+        with self.assertRaises(ValueError):
+            uncertainty(sample, SOURCES, {"Li": -1.0}, n=2)
 
 
 class AdapterTest(unittest.TestCase):
